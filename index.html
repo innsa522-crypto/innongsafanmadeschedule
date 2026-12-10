@@ -89,6 +89,14 @@ body:not(.admin-unlocked) .admin-only{display:none!important}
     <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5" id="category-pills-row"></div>
   </section>
 
+  <div class="mb-4 flex items-center justify-between gap-2 rounded-2xl bg-white/85 border border-pudtan-border px-3 py-2">
+    <span class="text-[11px] font-bold text-[#7A4B60] leading-snug">🔔 ตั้งเตือน<span id="cal-bulk-label"></span>ลงปฏิทินมือถือ</span>
+    <div class="flex items-center gap-1.5 shrink-0">
+      <select id="rem-select-bulk" aria-label="เตือนล่วงหน้า" onchange="setRem(this.value)" class="rem-sel px-1.5 h-8 rounded-full border border-pudtan-border bg-[#FFF9FB] text-[11px] font-bold text-[#7A4B60]"></select>
+      <button onclick="exportBulk()" class="px-3 h-8 rounded-full bg-[#D95B8A] text-white text-[11px] font-extrabold active:scale-95">📲 เพิ่ม</button>
+    </div>
+  </div>
+
   <section id="timeline-view">
     <div id="next-banner"></div>
     <div id="quick-date-jumps" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-3 mb-2"></div>
@@ -310,13 +318,25 @@ function renderTimeline(){
   $('quick-date-jumps').innerHTML = Object.keys(groups).map(d=>`<button class="pill ${d===today?'on':''}" onclick="document.getElementById('d-${d}').scrollIntoView({behavior:'smooth',block:'start'})">${parseD(d).getDate()}</button>`).join('');
   $('timeline-feed-container').innerHTML = Object.entries(groups).map(([d,list])=>`<div id="d-${d}" class="scroll-mt-16"><div class="flex items-center gap-2 mb-2 px-1"><span class="text-xs font-extrabold ${d===today?'text-[#C44574]':'text-[#3A1E2B]'}">${dateLabel(d)}</span>${d===today?'<span class="px-2 py-0.5 rounded-full bg-[#D95B8A] text-white text-[10px] font-bold">วันนี้</span>':''}</div><div class="space-y-3">${list.map(card).join('')}</div></div>`).join('');
 }
+const artistEmoji = k => (ARTISTS[k]||'').split(' ')[0];
+function daysOf(e){
+  if (!e.endDate || e.endDate <= e.date) return [e.date];
+  const out = [], end = parseD(e.endDate); let d = parseD(e.date);
+  for (let i=0; d<=end && i<62; i++) { out.push(ymd(d)); d = new Date(d.getFullYear(), d.getMonth(), d.getDate()+1); }
+  return out;
+}
+function dayMarks(list){
+  const has = k => list.some(e => e.artists.includes(k));
+  const marks = Object.keys(ARTISTS).filter(has).map(artistEmoji).join('');
+  return marks + (list.some(e => !e.artists.length) ? '●' : '');
+}
 function renderGrid(){
   const first = new Date(cur.getFullYear(), cur.getMonth(), 1), days = new Date(cur.getFullYear(), cur.getMonth()+1, 0).getDate(), today = ymd(new Date());
-  const byDate = {}; filtered().forEach(e => (byDate[e.date] ||= []).push(e));
+  const byDate = {}; filtered().forEach(e => { daysOf(e).forEach(k => (byDate[k] ||= []).push(e)); });
   let h = '<span></span>'.repeat(first.getDay());
   for (let d=1; d<=days; d++) {
     const k = ymd(new Date(cur.getFullYear(), cur.getMonth(), d)), n = (byDate[k]||[]).length, sel = k===selectedDate;
-    h += `<button onclick="selectedDate='${k}';renderGrid()" class="aspect-square rounded-2xl text-xs font-bold flex flex-col items-center justify-center border ${sel?'bg-[#D95B8A] text-white border-[#D95B8A]':k===today?'bg-[#FDE8F0] border-pudtan-borderStrong text-[#C44574]':'bg-[#FFF9FB] border-pudtan-border'}">${d}<span class="text-[9px] leading-none ${n?'':'invisible'}">${n?'●'.repeat(Math.min(n,3)):'·'}</span></button>`;
+    h += `<button onclick="selectedDate='${k}';renderGrid()" class="aspect-square rounded-2xl text-xs font-bold flex flex-col items-center justify-center border ${sel?'bg-[#D95B8A] text-white border-[#D95B8A]':k===today?'bg-[#FDE8F0] border-pudtan-borderStrong text-[#C44574]':'bg-[#FFF9FB] border-pudtan-border'}">${d}<span class="text-[10px] leading-none tracking-tighter mt-0.5 ${n?'':'invisible'}">${n?dayMarks(byDate[k]):'·'}</span></button>`;
   }
   $('month-grid-cells').innerHTML = h;
   const list = sortEv((byDate[selectedDate]||[]).slice());
@@ -348,7 +368,7 @@ function render(){
   renderHeader(); renderFilters();
   $('timeline-view').classList.toggle('hidden', viewMode!=='timeline'); $('grid-view').classList.toggle('hidden', viewMode!=='grid'); $('vote-view').classList.toggle('hidden', viewMode!=='vote');
   if (viewMode==='timeline') renderTimeline(); else if (viewMode==='grid') renderGrid(); else renderVotes();
-  renderNext(); tick();
+  renderCalBar(); renderNext(); tick();
 }
 function switchViewMode(m){ viewMode=m; render(); }
 function changeMonth(n){ cur = new Date(cur.getFullYear(), cur.getMonth()+n, 1); selectedDate = ymd(cur); render(); }
@@ -366,6 +386,7 @@ function openDetail(id){
   $('detail-sheet-body').innerHTML = `
     <div><p class="text-xs font-bold text-[#C44574]">${esc(rangeLabel(e))}</p><h2 class="text-xl font-extrabold leading-snug mt-1">${esc(e.title)}</h2><p class="text-xs font-semibold mt-1">${e.artists.map(a=>ARTISTS[a]||'').join(' ')}</p></div>
     <div class="rounded-2xl bg-[#FDE8F0] border border-pudtan-border p-3 text-center"><p class="text-[11px] font-bold text-[#7A4B60]">⏳ ${isVote(e)?'สถานะโหวต':'นับถอยหลัง'}</p><p data-cd-long="${esc(e.id)}" class="text-xl font-extrabold text-[#C44574] font-mono"></p></div>
+    ${calCard(e)}
     ${sec('หมวดหมู่', e.cats.map(esc).join(', '))}${sec('Where to Watch', links(e.watch))}${sec('Location', links(e.locations))}
     ${evLink?sec('ลิงก์รายละเอียด',`<a class="text-[#C44574] underline break-all" href="${esc(evLink)}" target="_blank" rel="noopener noreferrer">${esc(evLink)}</a>`):''}
     ${sec('Keywords', e.keywords.length?`<div class="flex flex-wrap gap-1.5">${e.keywords.map(k=>`<button data-copy="${cpy(k)}" class="px-2.5 py-1 rounded-full bg-white border border-pudtan-border text-xs font-mono active:scale-95">${esc(k)}</button>`).join('')}</div>`:'', e.keywords.length?`<button data-copy="${cpy(e.keywords.join('\n'))}" class="text-[11px] font-extrabold text-[#C44574]">📋 คัดลอกทั้งหมด</button>`:'')}
@@ -374,6 +395,110 @@ function openDetail(id){
   openModal('detail-sheet-backdrop'); tick();
 }
 function closeDetailSheet(){ closeModal('detail-sheet-backdrop'); }
+
+/* ---------- Calendar export (.ics with reminders / Google Calendar) ---------- */
+const REM_KEY = 'pudtan-reminder-min', CAL_TZ = 'Asia/Bangkok';
+const REM_OPTS = [[-1,'ไม่เตือน'],[0,'ตรงเวลา'],[15,'ก่อน 15 นาที'],[60,'ก่อน 1 ชม.'],[180,'ก่อน 3 ชม.'],[1440,'ก่อน 1 วัน'],[4320,'ก่อน 3 วัน']];
+function getRem(){ try { const v = localStorage.getItem(REM_KEY); if (v !== null && REM_OPTS.some(o => String(o[0]) === v)) return +v; } catch {} return 60; }
+function setRem(v){
+  try { localStorage.setItem(REM_KEY, String(v)); } catch {}
+  document.querySelectorAll('.rem-sel').forEach(s => s.value = String(v));
+  toast('ตั้งเตือนล่วงหน้าแล้ว');
+}
+function remOptionsHTML(){ const r = getRem(); return REM_OPTS.map(([v,l]) => `<option value="${v}" ${v===r?'selected':''}>${l}</option>`).join(''); }
+const P2 = n => String(n).padStart(2,'0');
+const WALL = (y,mo,d,h=0,mi=0) => Date.UTC(y,mo-1,d,h,mi);               // เวลาตามนาฬิกา (ไทย) เก็บเป็น ms แบบไม่ผูกโซนเครื่อง
+const fmtDT = ms => { const x = new Date(ms); return x.getUTCFullYear()+P2(x.getUTCMonth()+1)+P2(x.getUTCDate())+'T'+P2(x.getUTCHours())+P2(x.getUTCMinutes())+'00'; };
+const fmtD = ms => fmtDT(ms).slice(0,8);
+function calSpan(e){
+  const [y,mo,d] = e.date.split('-').map(Number);
+  const m = (e.time||'').match(/(\d{1,2})[:.](\d{2})(?:\s*[–\-~]\s*(\d{1,2})[:.](\d{2}))?/);
+  if (isVote(e) && e.endDate) {                       // งานโหวต: ตั้งเตือนที่เวลาปิดโหวต
+    const [Y,M,D] = e.endDate.split('-').map(Number), em = (e.endTime||'').match(/(\d{1,2})[:.](\d{2})/);
+    const end = em ? WALL(Y,M,D,+em[1],+em[2]) : WALL(Y,M,D,23,59);
+    return {allDay:false, s:end-30*6e4, e:end, vote:true};
+  }
+  if (e.endDate && e.endDate > e.date) {
+    const [Y,M,D] = e.endDate.split('-').map(Number), em = (e.endTime||'').match(/(\d{1,2})[:.](\d{2})/) || (m && m[3] ? [null,m[3],m[4]] : null);
+    if (!m && !em) return {allDay:true, s:WALL(y,mo,d), e:WALL(Y,M,D+1)};
+    const s = WALL(y,mo,d, m?+m[1]:0, m?+m[2]:0), en = em ? WALL(Y,M,D,+em[1],+em[2]) : WALL(Y,M,D+1);
+    return {allDay:false, s, e:Math.max(en, s+36e5)};
+  }
+  if (!m) return {allDay:true, s:WALL(y,mo,d), e:WALL(y,mo,d+1)};
+  const s = WALL(y,mo,d,+m[1],+m[2]); let en = m[3] ? WALL(y,mo,d,+m[3],+m[4]) : s+3*36e5; if (en <= s) en += 864e5;
+  return {allDay:false, s, e:en};
+}
+const calTitle = (e,sp) => sp.vote ? '🗳️ ปิดโหวต: '+e.title : (e.artists.length ? e.artists.map(artistEmoji).join('') : '🌸')+' '+e.title;
+function calDesc(e,sp){
+  return [sp.vote?'⏰ '+rangeLabel(e):'', e.artists.length?e.artists.map(a=>ARTISTS[a]).join(' '):'',
+    e.watch.length?'📺 '+e.watch.map(w=>w.name+(safeUrl(w.url)?' '+safeUrl(w.url):'')).join(' | '):'',
+    e.hashtags.length?e.hashtags.join(' '):'', safeUrl(e.link)].filter(Boolean).join('\n');
+}
+const calLoc = e => e.locations.map(l=>l.name).filter(Boolean).join(' | ');
+const icsEsc = s => String(s ?? '').replace(/\\/g,'\\\\').replace(/;/g,'\\;').replace(/,/g,'\\,').replace(/\r?\n/g,'\\n');
+function icsFold(line){
+  const enc = new TextEncoder(); let out = '', buf = '', len = 0;
+  for (const ch of line) { const b = enc.encode(ch).length; if (len + b > 74) { out += buf + '\r\n '; buf = ch; len = 1 + b; } else { buf += ch; len += b; } }
+  return out + buf;
+}
+function icsTrigger(n){ if (n <= 0) return n === 0 ? 'PT0S' : 'PT'+(-n)+'M'; return n%1440===0 ? '-P'+(n/1440)+'D' : n%60===0 ? '-PT'+(n/60)+'H' : '-PT'+n+'M'; }
+function icsEvent(e, rem, stamp){
+  const sp = calSpan(e), L = ['BEGIN:VEVENT', 'UID:'+String(e.id).replace(/[^\w.-]/g,'')+'@innongsa-schedule', 'DTSTAMP:'+stamp];
+  if (sp.allDay) L.push('DTSTART;VALUE=DATE:'+fmtD(sp.s), 'DTEND;VALUE=DATE:'+fmtD(sp.e));
+  else L.push('DTSTART;TZID='+CAL_TZ+':'+fmtDT(sp.s), 'DTEND;TZID='+CAL_TZ+':'+fmtDT(sp.e));
+  L.push('SUMMARY:'+icsEsc(calTitle(e,sp)), 'DESCRIPTION:'+icsEsc(calDesc(e,sp)));
+  if (calLoc(e)) L.push('LOCATION:'+icsEsc(calLoc(e)));
+  if (safeUrl(e.link)) L.push('URL:'+safeUrl(e.link));
+  if (rem >= 0) {
+    const before = sp.allDay ? rem - 9*60 : rem + (sp.vote ? 30 : 0);   // งานทั้งวัน: เตือนอ้างอิงเวลา 09:00 ของวันนั้น
+    L.push('BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+icsEsc(calTitle(e,sp)),'TRIGGER:'+icsTrigger(before),'END:VALARM');
+  }
+  L.push('END:VEVENT'); return L;
+}
+function buildICS(list, rem){
+  const stamp = new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d+/,'');
+  const L = ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//InnOngsa Schedule//TH','CALSCALE:GREGORIAN','METHOD:PUBLISH','X-WR-CALNAME:InnOngsa Schedule','X-WR-TIMEZONE:'+CAL_TZ,
+    'BEGIN:VTIMEZONE','TZID:'+CAL_TZ,'BEGIN:STANDARD','DTSTART:19700101T000000','TZOFFSETFROM:+0700','TZOFFSETTO:+0700','TZNAME:ICT','END:STANDARD','END:VTIMEZONE'];
+  list.forEach(e => L.push(...icsEvent(e, rem, stamp)));
+  L.push('END:VCALENDAR'); return L.map(icsFold).join('\r\n') + '\r\n';
+}
+function downloadICS(list, name){
+  const url = URL.createObjectURL(new Blob([buildICS(list, getRem())], {type:'text/calendar;charset=utf-8'}));
+  const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+  if (/Line\/|FBAN|FBAV|Instagram|MicroMessenger/i.test(navigator.userAgent)) setTimeout(() => toast('ถ้าไม่เด้ง ให้เปิดหน้านี้ใน Safari/Chrome'), 1900);
+}
+function gcalUrl(e){
+  const sp = calSpan(e), q = new URLSearchParams({action:'TEMPLATE', text:calTitle(e,sp), details:calDesc(e,sp), location:calLoc(e), ctz:CAL_TZ,
+    dates: sp.allDay ? fmtD(sp.s)+'/'+fmtD(sp.e) : fmtDT(sp.s)+'/'+fmtDT(sp.e)});
+  return 'https://calendar.google.com/calendar/render?'+q.toString();
+}
+function addToPhoneCalendar(){
+  const e = evById(detailId); if (!e) return;
+  downloadICS([e], 'innongsa-'+e.date+'.ics'); toast('เปิดไฟล์เพื่อเพิ่มลงปฏิทิน 📲');
+}
+function calCard(e){
+  if (evTimes(e).end <= Date.now()) return '';
+  const v = isVote(e) && e.endDate;
+  return `<div class="rounded-2xl bg-white border border-pudtan-border p-3 space-y-2.5">
+    <div class="flex items-center justify-between gap-2"><p class="text-[11px] font-bold text-[#7A4B60]">🔔 ${v?'เตือนก่อนปิดโหวต':'แจ้งเตือนบนมือถือ'}</p>
+      <select aria-label="เตือนล่วงหน้า" onchange="setRem(this.value)" class="rem-sel px-1.5 h-7 rounded-lg border border-pudtan-border bg-[#FFF9FB] text-[11px] font-bold text-[#7A4B60]">${remOptionsHTML()}</select></div>
+    <div class="grid grid-cols-2 gap-2">
+      <button onclick="addToPhoneCalendar()" class="py-2 rounded-xl bg-[#D95B8A] text-white text-xs font-extrabold active:scale-95">📲 เพิ่มลงปฏิทินมือถือ</button>
+      <a href="${esc(gcalUrl(e))}" target="_blank" rel="noopener noreferrer" class="py-2 rounded-xl bg-[#FDE8F0] text-[#C44574] text-xs font-extrabold text-center active:scale-95">Google Calendar</a></div>
+    <p class="text-[10px] leading-snug text-[#7A4B60]/80">กดแล้วเปิดไฟล์ที่ดาวน์โหลด → เพิ่มลงปฏิทิน (iPhone/Android) แอปปฏิทินของเครื่องจะเด้งเตือนตามเวลาที่เลือก${v?' • งานโหวตจะเตือนที่เวลาปิดโหวต':''}</p></div>`;
+}
+function renderCalBar(){
+  $('cal-bulk-label').textContent = viewMode==='vote' ? 'กำหนดปิดโหวตทั้งหมด' : 'ตารางงานเดือนนี้';
+  $('rem-select-bulk').innerHTML = remOptionsHTML();
+}
+function exportBulk(){
+  const now = Date.now(), vote = viewMode==='vote';
+  const list = (vote ? filteredVotes() : monthEvents()).filter(e => evTimes(e).end > now);
+  if (!list.length) return toast(vote ? 'ไม่มีงานโหวตที่ยังเปิดอยู่' : 'ไม่มีงานที่ยังไม่จบในเดือนนี้');
+  downloadICS(list, vote ? 'innongsa-vote.ics' : 'innongsa-'+ymd(cur).slice(0,7)+'.ics');
+  toast('เพิ่ม '+list.length+' งานลงปฏิทิน 📲');
+}
 function eventSummary(e){
   return [`🌸 ${e.title}`,`📅 ${rangeLabel(e)}`,e.artists.length?`👤 ${e.artists.map(a=>ARTISTS[a]).join(' ')}`:'',
     e.watch.length?`📺 ${e.watch.map(w=>w.name+(w.url?' '+w.url:'')).join(' | ')}`:'',e.locations.length?`📍 ${e.locations.map(l=>l.name).join(' | ')}`:'',
