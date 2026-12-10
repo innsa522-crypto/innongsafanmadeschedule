@@ -125,7 +125,7 @@ body:not(.admin-unlocked) .admin-only{display:none!important}
 
   <footer class="mt-12 pt-5 border-t border-pudtan-border/60 text-center">
     <p class="text-[11px] font-medium text-[#7A4B60]/70">InnOngsa Schedule 🌸 • Crafted with Pudtan Pastel Rose</p>
-    <button onclick="handleAdminLinkClick()" class="mt-2 px-3 py-1 rounded-full text-[11px] font-semibold text-[#7A4B60]/65 hover:text-[#C44574] hover:bg-white/90">🔒 <span id="footer-admin-label">Admin Mode</span></button>
+    <span id="footer-admin-label" class="hidden"></span>
   </footer>
 </main>
 
@@ -147,11 +147,12 @@ body:not(.admin-unlocked) .admin-only{display:none!important}
 <!-- Passcode -->
 <div id="passcode-modal" class="fixed inset-0 z-[60] hidden items-center justify-center p-4 bg-[#3A1E2B]/45 backdrop-blur-sm">
   <div class="bg-white rounded-[28px] max-w-xs w-full border border-pudtan-border shadow-2xl overflow-hidden">
-    <div class="px-5 py-4 bg-[#FDE8F0] flex items-center justify-between"><h3 class="font-extrabold text-sm">ยืนยันสิทธิ์แอดมิน</h3><button onclick="closeModal('passcode-modal')">✕</button></div>
+    <div class="px-5 py-4 bg-[#FDE8F0] flex items-center justify-between"><h3 class="font-extrabold text-sm">🌙 กล่าวคำลับ</h3><button onclick="closeModal('passcode-modal')">✕</button></div>
     <form onsubmit="submitAdminPasscode(event)" class="p-5 space-y-3">
-      <input type="password" id="admin-pass-input" required="" autocomplete="off" placeholder="รหัสผ่านแอดมิน" class="inp">
-      <p id="admin-pass-error" class="hidden text-xs text-red-600 font-semibold">รหัสผ่านไม่ถูกต้อง</p>
-      <div class="flex justify-end gap-2"><button type="button" onclick="closeModal('passcode-modal')" class="px-3.5 py-2 rounded-full bg-[#FDE8F0] text-xs font-bold">ยกเลิก</button><button class="px-4 py-2 rounded-full bg-[#D95B8A] text-white text-xs font-extrabold">ปลดล็อก</button></div>
+      <p class="text-[11px] text-[#7A4B60] text-center leading-relaxed">ประตูบานนี้เปิดให้เฉพาะผู้รู้…</p>
+      <input type="password" id="admin-pass-input" required="" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="• • • • • •" class="inp text-center tracking-widest">
+      <p id="admin-pass-error" class="hidden text-xs text-[#C44574] font-semibold text-center"></p>
+      <div class="flex justify-end gap-2"><button type="button" onclick="closeModal('passcode-modal')" class="px-3.5 py-2 rounded-full bg-[#FDE8F0] text-xs font-bold">ยกเลิก</button><button class="px-4 py-2 rounded-full bg-[#D95B8A] text-white text-xs font-extrabold">เปิดประตู</button></div>
     </form>
   </div>
 </div>
@@ -207,6 +208,12 @@ body:not(.admin-unlocked) .admin-only{display:none!important}
     <div class="p-5 space-y-3 text-xs">
       <button onclick="downloadJSONBackup()" class="w-full py-2.5 rounded-full bg-[#FDE8F0] hover:bg-[#FAD3E2] font-extrabold">ดาวน์โหลดไฟล์สำรอง JSON</button>
       <label class="w-full py-2.5 rounded-full bg-[#FFF9FB] border border-pudtan-border font-extrabold flex items-center justify-center cursor-pointer">กู้คืนจากไฟล์ JSON<input type="file" accept=".json" onchange="restoreJSONBackup(event)" class="hidden"></label>
+      <div class="pt-2 border-t border-pudtan-border space-y-1.5">
+        <p class="font-extrabold">🌙 ตั้งคำลับใหม่</p>
+        <input id="new-pass-input" type="password" autocomplete="new-password" placeholder="ประโยคยาว ๆ ที่มีแต่คุณรู้" class="inp">
+        <button onclick="setNewPassphrase()" class="w-full py-2 rounded-full bg-[#FDE8F0] hover:bg-[#FAD3E2] font-extrabold">ตั้งรหัสใหม่</button>
+        <p class="text-[10px] text-[#7A4B60]/80 leading-snug">หลังตั้งแล้วต้องกด Export index.html และอัปโหลดแทนไฟล์เดิม รหัสเก่าจึงจะหยุดใช้งาน</p>
+      </div>
       <div class="pt-2 border-t border-pudtan-border flex justify-between items-center"><button onclick="resetDemoData()" class="text-red-600 font-bold hover:underline">ล้างข้อมูลทั้งหมด</button><button onclick="closeModal('backup-modal')" class="px-4 py-1.5 rounded-full bg-[#D95B8A] text-white font-extrabold">ปิด</button></div>
     </div>
   </div>
@@ -225,6 +232,7 @@ const PRISTINE = (() => {
 /* ---------- Data ---------- */
 // SHA-256 ของรหัสผ่าน (ไม่เก็บรหัสจริงในโค้ด) — สร้างใหม่ด้วย: printf 'รหัส' | sha256sum
 const ADMIN_HASH = "096e6024036a8103decc5198d55f141e2f42e14eaba4a7e25e5d92cfe58a1e61";
+const ADMIN_AUTH = null; /*AUTH_LINE*/
 const STORE_KEY = "innongsa-schedule-v2";
 const ARTISTS = {innongsa:'🌸 InnOngsa', inn:'🥚 Inn', ongsa:'🥭 Ongsa'};
 const CATS = ['Concert','Event','Live','On Air','Event & Live','Fanmeet','Vote'];
@@ -259,17 +267,48 @@ const splitList = s => s.split(/[\n,]+/).map(x=>x.trim()).filter(Boolean);
 
 /* ---------- Admin ---------- */
 async function sha256(t){ const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)); return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join(''); }
+const nfc = t => String(t).normalize('NFC');
+const hex = u8 => [...u8].map(x=>x.toString(16).padStart(2,'0')).join('');
+const unhex = h => new Uint8Array((h.match(/../g)||[]).map(x=>parseInt(x,16)));
+async function pbkdf2(pass, salt, iter){
+  const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(nfc(pass)), 'PBKDF2', false, ['deriveBits']);
+  return hex(new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2', hash:'SHA-256', salt, iterations:iter}, k, 256)));
+}
+async function checkPass(pass){
+  if (ADMIN_AUTH) return await pbkdf2(pass, unhex(ADMIN_AUTH.s), ADMIN_AUTH.i) === ADMIN_AUTH.h;
+  return await sha256(pass) === ADMIN_HASH;
+}
+let pendingAuth = null;
+const FAIL_KEY = 'inn-gate';
+function gateState(){ try { return JSON.parse(localStorage.getItem(FAIL_KEY)) || {n:0,t:0}; } catch { return {n:0,t:0}; } }
+function gateWaitMs(){ const g = gateState(), mins = g.n>=7 ? 30 : g.n>=5 ? 5 : g.n>=3 ? 1 : 0; return Math.max(0, g.t + mins*60000 - Date.now()); }
+function gateFail(){ const g = gateState(); try { localStorage.setItem(FAIL_KEY, JSON.stringify({n:g.n+1, t:Date.now()})); } catch {} }
+function gateClear(){ try { localStorage.removeItem(FAIL_KEY); } catch {} }
+const gateMsg = m => { const el = $('admin-pass-error'); el.textContent = m; el.classList.remove('hidden'); };
 function handleAdminLinkClick(){ if (isAdmin()) lockAdmin(); else { $('admin-pass-error').classList.add('hidden'); $('admin-pass-input').value=''; openModal('passcode-modal'); $('admin-pass-input').focus(); } }
 async function submitAdminPasscode(e){
   e.preventDefault();
-  if (!window.crypto?.subtle) { $('admin-pass-error').textContent='เบราว์เซอร์นี้ตรวจรหัสไม่ได้ (ต้องใช้ https)'; $('admin-pass-error').classList.remove('hidden'); return; }
-  if (await sha256($('admin-pass-input').value) === ADMIN_HASH) {
-    document.body.classList.add('admin-unlocked'); try{sessionStorage.setItem('inn-admin','1')}catch{}
-    closeModal('passcode-modal'); $('footer-admin-label').textContent='Lock Admin'; toast('ปลดล็อกโหมดแอดมินแล้ว');
-  } else { $('admin-pass-error').textContent='รหัสผ่านไม่ถูกต้อง'; $('admin-pass-error').classList.remove('hidden'); }
+  if (!window.crypto?.subtle) return gateMsg('ประตูนี้เปิดได้เฉพาะบน https');
+  const wait = gateWaitMs(); if (wait > 0) return gateMsg('เงียบไว้ก่อน… ลองใหม่อีก '+Math.ceil(wait/60000)+' นาที');
+  if (await checkPass($('admin-pass-input').value)) {
+    gateClear(); document.body.classList.add('admin-unlocked'); try{sessionStorage.setItem('inn-admin','1')}catch{}
+    closeModal('passcode-modal'); toast('ประตูเปิดแล้ว 🌙');
+  } else { gateFail(); $('admin-pass-input').value=''; gateMsg(gateWaitMs() > 0 ? 'เงียบไว้ก่อน… ประตูล็อกชั่วคราว' : 'ประตูยังปิดอยู่ 🌙'); }
 }
-function lockAdmin(){ document.body.classList.remove('admin-unlocked'); try{sessionStorage.removeItem('inn-admin')}catch{} $('footer-admin-label').textContent='Admin Mode'; toast('ล็อกแล้ว'); }
-function handleAvatarClick(){ if (isAdmin()) openProfileModal(); }
+function lockAdmin(){ document.body.classList.remove('admin-unlocked'); try{sessionStorage.removeItem('inn-admin')}catch{} toast('ล็อกแล้ว'); }
+let tapN = 0, tapT = 0;
+function handleAvatarClick(){
+  if (isAdmin()) return openProfileModal();
+  const now = Date.now(); tapN = now - tapT < 1500 ? tapN + 1 : 1; tapT = now;
+  if (tapN >= 7) { tapN = 0; try { navigator.vibrate?.(40); } catch {} handleAdminLinkClick(); }
+}
+async function setNewPassphrase(){
+  const inp = $('new-pass-input'), v = inp.value;
+  if ([...nfc(v)].length < 10) return toast('รหัสสั้นเกินไป — ใช้ประโยคยาว ๆ อย่างน้อย 10 ตัวอักษร');
+  const salt = crypto.getRandomValues(new Uint8Array(16)), iter = 210000;
+  pendingAuth = {s:hex(salt), i:iter, h:await pbkdf2(v, salt, iter)}; inp.value = '';
+  toast('ตั้งรหัสใหม่แล้ว — กด Export index.html แล้วอัปโหลดแทนของเดิม');
+}
 
 /* ---------- Header / filters ---------- */
 const TH_SHORT = s => parseD(s).toLocaleDateString('th-TH',{day:'numeric',month:'short',year:'2-digit'});
@@ -389,12 +428,33 @@ function openDetail(id){
     ${calCard(e)}
     ${sec('หมวดหมู่', e.cats.map(esc).join(', '))}${sec('Where to Watch', links(e.watch))}${sec('Location', links(e.locations))}
     ${evLink?sec('ลิงก์รายละเอียด',`<a class="text-[#C44574] underline break-all" href="${esc(evLink)}" target="_blank" rel="noopener noreferrer">${esc(evLink)}</a>`):''}
+    ${xCard(e)}
     ${sec('Keywords', e.keywords.length?`<div class="flex flex-wrap gap-1.5">${e.keywords.map(k=>`<button data-copy="${cpy(k)}" class="px-2.5 py-1 rounded-full bg-white border border-pudtan-border text-xs font-mono active:scale-95">${esc(k)}</button>`).join('')}</div>`:'', e.keywords.length?`<button data-copy="${cpy(e.keywords.join('\n'))}" class="text-[11px] font-extrabold text-[#C44574]">📋 คัดลอกทั้งหมด</button>`:'')}
     ${sec('Hashtags', e.hashtags.length?`<div class="flex flex-wrap gap-1.5">${e.hashtags.map(k=>`<button data-copy="${cpy(k)}" class="px-2.5 py-1 rounded-full bg-[#FDE8F0] text-[#C44574] text-xs font-bold active:scale-95">${esc(k)}</button>`).join('')}</div>`:'', e.hashtags.length?`<button data-copy="${cpy(e.hashtags.join(' '))}" class="text-[11px] font-extrabold text-[#C44574]">📋 คัดลอกทั้งหมด</button>`:'')}
     ${sec('หมายเหตุ', e.notes?`<div class="note-rich whitespace-pre-wrap">${linkify(e.notes)}</div>`:'')}`;
   openModal('detail-sheet-backdrop'); tick();
 }
 function closeDetailSheet(){ closeModal('detail-sheet-backdrop'); }
+
+/* ---------- Post to X ---------- */
+const xWeight = s => [...s].reduce((n,c) => { const p = c.codePointAt(0); return n + ((p<=4351)||(p>=8192&&p<=8205)||(p>=8208&&p<=8223)||(p>=8242&&p<=8247) ? 1 : 2); }, 0);
+function xCompose(e){
+  let k = e.keywords.map(s=>s.trim()).filter(Boolean), t = e.hashtags.map(s=>s.trim()).filter(Boolean).map(s=>s[0]==='#'?s:'#'+s), trimmed = false;
+  const build = () => [k.join('\n'), t.join(' ')].filter(Boolean).join('\n\n');
+  while (xWeight(build()) > 280 && (t.length > 1 || k.length > 1)) { if (t.length > 1) t.pop(); else k.pop(); trimmed = true; }
+  return {text:build(), trimmed};
+}
+function xCard(e){
+  const {text, trimmed} = xCompose(e); if (!text) return '';
+  return `<div class="rounded-2xl bg-white border border-pudtan-border p-3 space-y-2">
+    <p class="text-[11px] font-bold text-[#7A4B60]">ข้อความที่จะโพสต์${trimmed?' <span class="font-normal">(ตัดให้พอดี 280 ตัวอักษร)</span>':''}</p>
+    <div class="rounded-xl bg-[#FFF9FB] border border-pudtan-border px-3 py-2 text-xs whitespace-pre-wrap break-words">${esc(text)}</div>
+    <button onclick="openXCompose()" class="w-full py-2.5 rounded-xl bg-[#3A1E2B] text-white text-xs font-extrabold active:scale-95">𝕏 โพสต์เลย (เปิด X พร้อมข้อความนี้)</button></div>`;
+}
+function openXCompose(){
+  const e = evById(detailId); if (!e) return; const {text} = xCompose(e); if (!text) return;
+  window.open('https://x.com/intent/post?text=' + encodeURIComponent(text), '_blank', 'noopener');
+}
 
 /* ---------- Calendar export (.ics with reminders / Google Calendar) ---------- */
 const REM_KEY = 'pudtan-reminder-min', CAL_TZ = 'Asia/Bangkok';
@@ -602,7 +662,8 @@ function exportStandaloneHTML(){
   const s = 'DATA_' + 'START', t = 'DATA_' + 'END';
   const json = JSON.stringify({pageTitle:state.pageTitle,greeting:state.greeting,avatarSrc:state.avatarSrc,events:state.events}).replace(/</g,'\\u003c');
   const re = new RegExp('/\\*' + s + '\\*/[\\s\\S]*?/\\*' + t + '\\*/');
-  const out = PRISTINE.replace(re, () => '/*' + s + '*/\nconst INITIAL_DATA = ' + json + ';\n/*' + t + '*/');
+  let out = PRISTINE.replace(re, () => '/*' + s + '*/\nconst INITIAL_DATA = ' + json + ';\n/*' + t + '*/');
+  if (pendingAuth) { const m = 'AUTH_' + 'LINE'; out = out.replace(new RegExp('const ADMIN_AUTH = .*?;\\s*/\\*' + m + '\\*/'), () => 'const ADMIN_AUTH = ' + JSON.stringify(pendingAuth) + '; /*' + m + '*/'); }
   download('index.html', out, 'text/html'); toast('Export แล้ว — นำไฟล์ไปอัปโหลดแทนของเดิม');
 }
 
